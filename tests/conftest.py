@@ -1,10 +1,63 @@
+import asyncio
+import os
+from pathlib import Path
+from typing import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
+TEST_DATABASE_PATH = Path(__file__).parent / "test_app.db"
+os.environ["APP_ENV"] = "test"
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{TEST_DATABASE_PATH}"
+os.environ["JWT_SECRET_KEY"] = "test-secret-key-with-safe-length-123"
+
+from app.core.config import get_settings
+
+get_settings.cache_clear()
+
+from app.core.security import hash_password
+from app.db.base import Base
+from app.db.session import AsyncSessionFactory, engine
 from app.main import app
+from app.models.user import User
+
+
+@pytest.fixture(autouse=True)
+def reset_database() -> Iterator[None]:
+    async def prepare_database() -> None:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.drop_all)
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(prepare_database())
+    yield
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(app)
+def client() -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
 
+
+@pytest.fixture
+def user_credentials() -> dict[str, str]:
+    return {
+        "email": "user@example.com",
+        "password": "strong-password",
+    }
+
+
+@pytest.fixture
+def test_user(user_credentials: dict[str, str]) -> User:
+    async def create_user() -> User:
+        async with AsyncSessionFactory() as session:
+            user = User(
+                email=user_credentials["email"],
+                password_hash=hash_password(user_credentials["password"]),
+            )
+            session.add(user)
+            await session.commit()
+            await session.refresh(user)
+            return user
+
+    return asyncio.run(create_user())

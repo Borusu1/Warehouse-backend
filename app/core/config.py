@@ -1,6 +1,5 @@
 from functools import lru_cache
 
-from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,16 +15,22 @@ class Settings(BaseSettings):
     debug: bool = False
     host: str = "0.0.0.0"
     port: int = 8000
+    database_url: str | None = None
 
     postgres_user: str = "warehouse"
     postgres_password: str = "warehouse"
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "warehouse"
+    jwt_secret_key: str = "change-me"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
 
-    @computed_field
     @property
-    def database_url(self) -> str:
+    def sqlalchemy_database_url(self) -> str:
+        if self.database_url:
+            return self.database_url
+
         return (
             f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
@@ -35,4 +40,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

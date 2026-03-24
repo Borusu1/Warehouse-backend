@@ -17,5 +17,5 @@ def test_healthcheck_returns_expected_payload(client: TestClient) -> None:
     assert response.json() == {
         "status": "ok",
         "service": "Warehouse NFC Backend",
-        "environment": "local",
+        "environment": get_settings().app_env,
     }

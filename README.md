@@ -37,9 +37,17 @@ pytest
 │   │   └── config.py
 │   ├── db
 │   │   └── session.py
+│   ├── models
+│   │   └── user.py
+│   ├── schemas
+│   │   ├── auth.py
+│   │   └── user.py
+│   └── services
+│       └── users.py
 │   └── main.py
 ├── tests
 │   ├── conftest.py
+│   ├── test_auth.py
 │   └── test_health.py
 ├── .env.example
 ├── docker-compose.yml
@@ -52,6 +60,7 @@ pytest
 - `app/api` ізолює HTTP-рівень: роутери та версіонування API.
 - `app/core` зберігає конфігурацію та інші загальні налаштування застосунку.
 - `app/db` відповідає за підключення до PostgreSQL і роботу із сесіями.
+- `app/models` містить ORM-моделі, а `app/schemas` - API-схеми, щоб не змішувати базу й HTTP-контракти.
+- `app/services` тримає просту бізнес-логіку на кшталт пошуку користувача й автентифікації.
 - `tests` відокремлені від бізнес-коду, тому зручно нарощувати покриття.
 - Docker-файли лежать у корені, бо це точка входу для локального запуску й CI.
-
