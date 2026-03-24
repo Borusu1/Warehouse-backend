@@ -5,19 +5,31 @@ from app.services.inventory import (
     TagAlreadyInUseError,
     TagUsageClosedError,
     TagUsageNotFoundError,
+    get_tag_history,
+    list_active_tag_usages,
     receive_product,
+    ship_full_by_tag_uid,
+    ship_partial_by_tag_uid,
     ship_full,
     ship_partial,
 )
+from app.services.products import create_product, get_product, list_products
 
 __all__ = [
+    "create_product",
+    "get_product",
+    "get_tag_history",
     "InvalidMovementQuantityError",
     "InventoryError",
+    "list_active_tag_usages",
+    "list_products",
     "ProductNotFoundError",
     "TagAlreadyInUseError",
     "TagUsageClosedError",
     "TagUsageNotFoundError",
     "receive_product",
     "ship_full",
+    "ship_full_by_tag_uid",
     "ship_partial",
+    "ship_partial_by_tag_uid",
 ]

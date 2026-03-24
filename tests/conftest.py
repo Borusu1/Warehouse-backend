@@ -85,3 +85,20 @@ def test_product(product_data: dict[str, str]) -> Product:
             return product
 
     return asyncio.run(create_product())
+
+
+@pytest.fixture
+def auth_headers(
+    client: TestClient,
+    test_user: User,
+    user_credentials: dict[str, str],
+) -> dict[str, str]:
+    response = client.post(
+        "/api/v1/auth/login",
+        data={
+            "username": user_credentials["email"],
+            "password": user_credentials["password"],
+        },
+    )
+    access_token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {access_token}"}

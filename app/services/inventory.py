@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -62,6 +62,57 @@ async def get_usage_by_id(session: AsyncSession, usage_id: int) -> TagUsage | No
     return result.scalar_one_or_none()
 
 
+async def get_active_usage_by_tag_uid(session: AsyncSession, tag_uid: UUID) -> TagUsage:
+    result = await session.execute(
+        select(TagUsage)
+        .join(TagUsage.tag)
+        .options(
+            selectinload(TagUsage.product),
+            selectinload(TagUsage.tag),
+            selectinload(TagUsage.events),
+        )
+        .where(
+            NFCTag.uid == tag_uid,
+            TagUsage.closed_at.is_(None),
+        )
+    )
+    usage = result.scalar_one_or_none()
+    if usage is None:
+        raise TagUsageNotFoundError(f"Active tag usage for {tag_uid} was not found.")
+    return usage
+
+
+async def list_active_tag_usages(session: AsyncSession) -> list[TagUsage]:
+    result = await session.execute(
+        select(TagUsage)
+        .options(
+            selectinload(TagUsage.product),
+            selectinload(TagUsage.tag),
+        )
+        .where(TagUsage.closed_at.is_(None))
+        .order_by(desc(TagUsage.arrived_at), desc(TagUsage.id))
+    )
+    return list(result.scalars())
+
+
+async def get_tag_history(session: AsyncSession, tag_uid: UUID) -> tuple[NFCTag, list[TagUsage]]:
+    tag = await get_tag_by_uid(session, tag_uid)
+    if tag is None:
+        raise TagUsageNotFoundError(f"Tag {tag_uid} was not found.")
+
+    result = await session.execute(
+        select(TagUsage)
+        .options(
+            selectinload(TagUsage.product),
+            selectinload(TagUsage.tag),
+            selectinload(TagUsage.events),
+        )
+        .where(TagUsage.tag_id == tag.id)
+        .order_by(TagUsage.arrived_at.asc(), TagUsage.id.asc())
+    )
+    return tag, list(result.scalars())
+
+
 async def receive_product(
     session: AsyncSession,
     *,
@@ -91,8 +142,8 @@ async def receive_product(
 
     event_time = arrived_at or datetime.now(UTC)
     usage = TagUsage(
-        tag_id=tag.id,
-        product_id=product.id,
+        tag=tag,
+        product=product,
         product_name_snapshot=product.name,
         quantity_initial=quantity,
         quantity_current=quantity,
@@ -178,3 +229,37 @@ async def ship_full(
     )
     await session.flush()
     return usage
+
+
+async def ship_partial_by_tag_uid(
+    session: AsyncSession,
+    *,
+    tag_uid: UUID,
+    quantity: int,
+    occurred_at: datetime | None = None,
+    note: str | None = None,
+) -> TagUsage:
+    active_usage = await get_active_usage_by_tag_uid(session, tag_uid)
+    return await ship_partial(
+        session,
+        usage_id=active_usage.id,
+        quantity=quantity,
+        occurred_at=occurred_at,
+        note=note,
+    )
+
+
+async def ship_full_by_tag_uid(
+    session: AsyncSession,
+    *,
+    tag_uid: UUID,
+    occurred_at: datetime | None = None,
+    note: str | None = None,
+) -> TagUsage:
+    active_usage = await get_active_usage_by_tag_uid(session, tag_uid)
+    return await ship_full(
+        session,
+        usage_id=active_usage.id,
+        occurred_at=occurred_at,
+        note=note,
+    )
