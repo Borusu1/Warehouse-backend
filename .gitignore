@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 .env
 tests/test_app.db
+alembic-test.db

@@ -19,7 +19,7 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import AsyncSessionFactory, engine
 from app.main import app
-from app.models.user import User
+from app.models import Product, User
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +48,14 @@ def user_credentials() -> dict[str, str]:
 
 
 @pytest.fixture
+def product_data() -> dict[str, str]:
+    return {
+        "name": "Apples",
+        "description": "Fresh apples",
+    }
+
+
+@pytest.fixture
 def test_user(user_credentials: dict[str, str]) -> User:
     async def create_user() -> User:
         async with AsyncSessionFactory() as session:
@@ -61,3 +69,19 @@ def test_user(user_credentials: dict[str, str]) -> User:
             return user
 
     return asyncio.run(create_user())
+
+
+@pytest.fixture
+def test_product(product_data: dict[str, str]) -> Product:
+    async def create_product() -> Product:
+        async with AsyncSessionFactory() as session:
+            product = Product(
+                name=product_data["name"],
+                description=product_data["description"],
+            )
+            session.add(product)
+            await session.commit()
+            await session.refresh(product)
+            return product
+
+    return asyncio.run(create_product())
