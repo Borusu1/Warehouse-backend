@@ -9,7 +9,7 @@ from app.models import Product
 @pytest.mark.parametrize(
     ("method", "path", "payload"),
     [
-        ("post", "/api/v1/products", {"json": {"name": "Apples", "description": "Fresh apples"}}),
+        ("post", "/api/v1/products", {"json": {"sku": 1001, "name": "Apples", "description": "Fresh apples"}}),
         ("get", "/api/v1/products", {}),
         ("get", "/api/v1/products/1", {}),
         (
@@ -48,18 +48,19 @@ def test_create_list_and_get_products(
 ) -> None:
     create_response = client.post(
         "/api/v1/products",
-        json={"name": "Apples", "description": "Fresh apples"},
+        json={"sku": 1001, "name": "Apples", "description": "Fresh apples"},
         headers=auth_headers,
     )
 
     assert create_response.status_code == 201
     created_product = create_response.json()
+    assert created_product["sku"] == 1001
     assert created_product["name"] == "Apples"
     assert created_product["quantity_on_hand"] == 0
 
     second_response = client.post(
         "/api/v1/products",
-        json={"name": "Apricots"},
+        json={"sku": 1002, "name": "Apricots"},
         headers=auth_headers,
     )
     second_product = second_response.json()
@@ -110,6 +111,8 @@ def test_receipt_creates_active_usage_and_updates_stock(
     assert payload["quantity_initial"] == 20
     assert payload["quantity_current"] == 20
     assert payload["events"][0]["event_type"] == "receipt"
+    assert payload["events"][0]["actor_user_id"] is not None
+    assert payload["events"][0]["source"] == "api"
 
     product_response = client.get(f"/api/v1/products/{test_product.id}", headers=auth_headers)
     assert product_response.json()["quantity_on_hand"] == 20
@@ -170,7 +173,7 @@ def test_full_shipment_closes_usage_and_allows_tag_reuse(
 ) -> None:
     second_product_response = client.post(
         "/api/v1/products",
-        json={"name": "Apricots"},
+        json={"sku": 1002, "name": "Apricots"},
         headers=auth_headers,
     )
     second_product_id = second_product_response.json()["id"]
@@ -211,7 +214,7 @@ def test_active_tags_endpoint_returns_only_open_usages(
 ) -> None:
     second_product_response = client.post(
         "/api/v1/products",
-        json={"name": "Apricots"},
+        json={"sku": 1002, "name": "Apricots"},
         headers=auth_headers,
     )
     second_product_id = second_product_response.json()["id"]
@@ -250,7 +253,7 @@ def test_tag_history_returns_all_usages_and_events_in_order(
 ) -> None:
     second_product_response = client.post(
         "/api/v1/products",
-        json={"name": "Apricots"},
+        json={"sku": 1002, "name": "Apricots"},
         headers=auth_headers,
     )
     second_product_id = second_product_response.json()["id"]

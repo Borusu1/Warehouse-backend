@@ -65,4 +65,5 @@ def test_protected_route_returns_current_user(
 
     assert response.status_code == 200
     assert response.json()["email"] == user_credentials["email"]
+    assert response.json()["role"] == "admin"
     assert response.json()["is_active"] is True

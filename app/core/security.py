@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import os
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import jwt
 
@@ -45,11 +46,22 @@ def verify_password(password: str, hashed_password: str) -> bool:
     return hmac.compare_digest(actual_digest, expected_digest)
 
 
-def create_access_token(subject: str) -> str:
+def create_access_token(
+    subject: str,
+    *,
+    token_type: str = "user",
+    expires_delta: timedelta | None = None,
+    additional_claims: dict[str, Any] | None = None,
+) -> str:
     settings = get_settings()
-    expires_at = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
+    expires_at = datetime.now(UTC) + (
+        expires_delta or timedelta(minutes=settings.access_token_expire_minutes)
+    )
     payload = {
         "sub": subject,
+        "token_type": token_type,
         "exp": expires_at,
     }
+    if additional_claims:
+        payload.update(additional_claims)
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)

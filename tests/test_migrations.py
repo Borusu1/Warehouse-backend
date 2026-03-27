@@ -21,6 +21,7 @@ def test_alembic_upgrade_creates_expected_tables(tmp_path: Path) -> None:
     inspector = inspect(engine)
 
     assert set(inspector.get_table_names()) >= {
+        "devices",
         "users",
         "products",
         "nfc_tags",

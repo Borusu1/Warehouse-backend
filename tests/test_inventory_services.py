@@ -66,7 +66,7 @@ async def test_partial_shipment_reduces_usage_quantity_and_stock(test_product: P
 @pytest.mark.anyio
 async def test_full_shipment_closes_usage_and_frees_tag_for_reuse(test_product: Product) -> None:
     first_tag_uid = uuid4()
-    second_product = Product(name="Apricots")
+    second_product = Product(sku=1002, name="Apricots")
 
     async with AsyncSessionFactory() as session:
         session.add(second_product)

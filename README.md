@@ -24,6 +24,15 @@ docker compose up --build
 pytest
 ```
 
+## Demo user
+
+За замовчуванням у `local` і `docker` середовищі застосунок може автоматично створити demo-користувача:
+
+- email: `demo@example.com`
+- password: `demo123`
+
+Це керується env-змінними `SEED_DEMO_USER`, `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD`.
+
 ## Структура
 
 ```text

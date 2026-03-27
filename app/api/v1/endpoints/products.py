@@ -22,6 +22,7 @@ async def create_product_endpoint(
 ) -> ProductRead:
     product = await create_product(
         session,
+        sku=payload.sku,
         name=payload.name,
         description=payload.description,
     )

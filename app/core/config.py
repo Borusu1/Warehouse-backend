@@ -1,6 +1,10 @@
+import json
 from functools import lru_cache
+from typing import Annotated
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
+
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -25,6 +29,25 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    backend_cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:19006",
+        "http://127.0.0.1:19006",
+    ]
+    seed_demo_user: bool | None = None
+    demo_user_email: str = "demo@example.com"
+    demo_user_password: str = "demo123"
+
+    @field_validator("backend_cors_origins", mode="before")
+    @classmethod
+    def parse_backend_cors_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            normalized_value = value.strip()
+            if not normalized_value:
+                return []
+            if normalized_value.startswith("["):
+                return json.loads(normalized_value)
+            return [item.strip() for item in normalized_value.split(",") if item.strip()]
+        return value
 
     @property
     def sqlalchemy_database_url(self) -> str:
@@ -35,6 +58,13 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
+
+    @property
+    def seed_demo_user_enabled(self) -> bool:
+        if self.seed_demo_user is not None:
+            return self.seed_demo_user
+
+        return self.app_env in {"local", "docker"}
 
 
 @lru_cache

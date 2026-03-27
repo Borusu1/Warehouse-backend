@@ -16,6 +16,10 @@ services:
       JWT_SECRET_KEY: change-me
       JWT_ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      BACKEND_CORS_ORIGINS: http://localhost:19006,http://127.0.0.1:19006
+      SEED_DEMO_USER: "true"
+      DEMO_USER_EMAIL: demo@example.com
+      DEMO_USER_PASSWORD: demo123
     ports:
       - "8000:8000"
     depends_on:

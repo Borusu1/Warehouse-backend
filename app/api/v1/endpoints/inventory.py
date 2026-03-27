@@ -6,9 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies.auth import get_current_user
 from app.db.session import get_db_session
+from app.models import InventoryEventSource, InventoryEventType, User
 from app.schemas import (
     ActiveTagRead,
     FullShipmentCreate,
+    InventoryEventListItemRead,
     PartialShipmentCreate,
     ReceiptCreate,
     TagHistoryRead,
@@ -18,9 +20,11 @@ from app.services import (
     InvalidMovementQuantityError,
     ProductNotFoundError,
     TagAlreadyInUseError,
+    TagProvisionError,
     TagUsageClosedError,
     TagUsageNotFoundError,
     get_tag_history,
+    list_inventory_events,
     list_active_tag_usages,
     receive_product,
     ship_full_by_tag_uid,
@@ -39,7 +43,7 @@ def raise_inventory_http_error(error: Exception) -> None:
     if isinstance(error, (ProductNotFoundError, TagUsageNotFoundError)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
-    if isinstance(error, (TagAlreadyInUseError, TagUsageClosedError, InvalidMovementQuantityError)):
+    if isinstance(error, (TagAlreadyInUseError, TagUsageClosedError, InvalidMovementQuantityError, TagProvisionError)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
     raise error
@@ -49,6 +53,7 @@ def raise_inventory_http_error(error: Exception) -> None:
 async def create_receipt(
     payload: ReceiptCreate,
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ) -> TagUsageRead:
     try:
         usage = await receive_product(
@@ -59,6 +64,8 @@ async def create_receipt(
             arrived_at=payload.arrived_at,
             warehouse_location=payload.warehouse_location,
             note=payload.note,
+            actor_user=current_user,
+            source=InventoryEventSource.API,
         )
         await session.commit()
         reloaded_usage = await get_usage_by_id(session, usage.id)
@@ -68,6 +75,7 @@ async def create_receipt(
         TagAlreadyInUseError,
         TagUsageClosedError,
         InvalidMovementQuantityError,
+        TagProvisionError,
     ) as error:
         raise_inventory_http_error(error)
 
@@ -80,6 +88,22 @@ async def list_active_tags(
 ) -> list[ActiveTagRead]:
     tag_usages = await list_active_tag_usages(session)
     return [ActiveTagRead.model_validate(tag_usage) for tag_usage in tag_usages]
+
+
+@router.get("/events", response_model=list[InventoryEventListItemRead])
+async def get_inventory_events(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    product_id: int | None = None,
+    tag_uid: UUID | None = None,
+    event_type: InventoryEventType | None = None,
+) -> list[InventoryEventListItemRead]:
+    events = await list_inventory_events(
+        session,
+        product_id=product_id,
+        tag_uid=tag_uid,
+        event_type=event_type,
+    )
+    return [InventoryEventListItemRead.model_validate(event) for event in events]
 
 
 @router.get("/tags/{tag_uid}/history", response_model=TagHistoryRead)
@@ -109,6 +133,7 @@ async def create_partial_shipment(
     tag_uid: UUID,
     payload: PartialShipmentCreate,
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ) -> TagUsageRead:
     try:
         usage = await ship_partial_by_tag_uid(
@@ -117,6 +142,8 @@ async def create_partial_shipment(
             quantity=payload.quantity,
             occurred_at=payload.occurred_at,
             note=payload.note,
+            actor_user=current_user,
+            source=InventoryEventSource.API,
         )
         await session.commit()
         reloaded_usage = await get_usage_by_id(session, usage.id)
@@ -126,6 +153,7 @@ async def create_partial_shipment(
         TagAlreadyInUseError,
         TagUsageClosedError,
         InvalidMovementQuantityError,
+        TagProvisionError,
     ) as error:
         raise_inventory_http_error(error)
 
@@ -137,6 +165,7 @@ async def create_full_shipment(
     tag_uid: UUID,
     payload: FullShipmentCreate,
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ) -> TagUsageRead:
     try:
         usage = await ship_full_by_tag_uid(
@@ -144,6 +173,8 @@ async def create_full_shipment(
             tag_uid=tag_uid,
             occurred_at=payload.occurred_at,
             note=payload.note,
+            actor_user=current_user,
+            source=InventoryEventSource.API,
         )
         await session.commit()
         reloaded_usage = await get_usage_by_id(session, usage.id)
@@ -153,6 +184,7 @@ async def create_full_shipment(
         TagAlreadyInUseError,
         TagUsageClosedError,
         InvalidMovementQuantityError,
+        TagProvisionError,
     ) as error:
         raise_inventory_http_error(error)
 

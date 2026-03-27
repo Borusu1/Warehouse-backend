@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field
 
-from app.models import InventoryEventType
+from app.models import InventoryEventSource, InventoryEventType
 
 
 class ReceiptCreate(BaseModel):
@@ -34,6 +34,27 @@ class InventoryEventRead(BaseModel):
     quantity: int
     occurred_at: datetime
     note: str | None
+    actor_user_id: int | None
+    actor_device_id: int | None
+    client_operation_id: str | None
+    source: InventoryEventSource
+
+
+class InventoryEventListItemRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    usage_id: int
+    product_id: int = Field(validation_alias=AliasPath("usage", "product_id"))
+    product_name_snapshot: str = Field(validation_alias=AliasPath("usage", "product_name_snapshot"))
+    tag_uid: UUID = Field(validation_alias=AliasPath("usage", "tag", "uid"))
+    event_type: InventoryEventType
+    quantity: int
+    occurred_at: datetime
+    note: str | None
+    actor_user_id: int | None
+    actor_device_id: int | None
+    source: InventoryEventSource
 
 
 class TagUsageRead(BaseModel):

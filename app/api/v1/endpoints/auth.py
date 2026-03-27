@@ -35,4 +35,3 @@ async def login(
 @router.get("/me", response_model=UserRead, summary="Current authenticated user")
 async def get_me(current_user: Annotated[User, Depends(get_current_user)]) -> UserRead:
     return UserRead.model_validate(current_user)
-
